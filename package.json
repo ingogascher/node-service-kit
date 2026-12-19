@@ -1,0 +1,49 @@
+{
+  "name": "node-service-kit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bausteine der Node-Services (privat): bisher nur das Gerüst",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "npm run build",
+    "lint": "eslint . && prettier --check .",
+    "format": "eslint --fix .; prettier --write .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "audit": "npm audit --omit=dev --audit-level=high",
+    "complexity": "eslint --config eslint.complexity.config.js .",
+    "dead-code": "knip",
+    "duplication": "jscpd",
+    "outdated": "node scripts/outdated.ts",
+    "coverage": "node scripts/coverage.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "jscpd": "^5.4.3",
+    "knip": "^6.55.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  }
+}

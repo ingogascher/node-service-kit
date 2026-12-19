@@ -1,0 +1,4 @@
+# Das Dev-Image braucht nur package.json und package-lock.json (npm ci); die Quellen kommen per Bind-Mount.
+*
+!package.json
+!package-lock.json

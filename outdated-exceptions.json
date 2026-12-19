@@ -1,0 +1,3 @@
+{
+  "typescript": "TypeScript 7 (der native Compiler) hat noch keine JavaScript-API; typescript-eslint 8 unterstützt nur TypeScript unter 6.1, 6.0 ist also die neueste Version, die alle Werkzeuge tragen"
+}

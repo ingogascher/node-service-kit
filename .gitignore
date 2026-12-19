@@ -1,0 +1,8 @@
+node_modules/
+/dist/
+/coverage/
+.vitest/
+*.log
+# lokaler Zustand von Claude Code (Lauf-Protokolle)
+/.claude/state/
+/.claude/settings.local.json

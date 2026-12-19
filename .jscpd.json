@@ -1,0 +1,7 @@
+{
+  "path": ["src", "test", "scripts"],
+  "format": ["typescript"],
+  "reporters": ["console"],
+  "threshold": 0,
+  "gitignore": true
+}
