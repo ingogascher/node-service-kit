@@ -12,14 +12,14 @@ Node ≥ 26, ESM, TypeScript strict.
 Das Paket liegt nicht auf npm; ein Service holt es direkt aus dem Git-Repo, in einer Version `vX.Y.Z`:
 
 ```sh
-npm install git+ssh://git@github.com/ingogascher/node-service-kit.git#v0.1.0
+npm install git+https://github.com/ingogascher/node-service-kit.git#v0.1.1
 ```
 
 Das schreibt in `package.json`:
 
 ```json
 "dependencies": {
-  "node-service-kit": "git+ssh://git@github.com/ingogascher/node-service-kit.git#v0.1.0"
+  "node-service-kit": "git+https://github.com/ingogascher/node-service-kit.git#v0.1.1"
 }
 ```
 
@@ -56,4 +56,4 @@ Die Schritte: `lint` (eslint recommended-type-checked, prettier, hadolint), `typ
 Ändert sich `package.json`, zieht `make lock` die Lock-Datei nach; danach baut das nächste `make quality` den
 Dev-Container neu. `.npmrc` nimmt nur Versionen, die mindestens 7 Tage veröffentlicht sind.
 
-Die CI (`.github/workflows/ci.yml`) fährt `make quality-ci` und startet nur von Hand.
+Die CI (`.github/workflows/ci.yml`) fährt `make quality-ci` beim Versions-Tag (`v*`) und von Hand.
