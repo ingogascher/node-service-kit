@@ -77,7 +77,7 @@ duplication: dev-ensure ## jscpd: doppelter Code (Schwelle 0 %, .jscpd.json)
 	$(NPM) run duplication
 
 architecture:
-	$(call entfaellt,nur ein Modul — es gibt keine Schichten oder Teile, deren Richtung zu prüfen wäre)
+	$(call entfaellt,nur ein Modul — keine Schichten oder Teile mit einer Richtung zu prüfen)
 
 policy:
 	$(call entfaellt,keine eigene Regel)
