@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 — 2026-12-20
+
+- `package.json` und `package-lock.json` tragen die Version des Tags (bis 0.2.0 stand dort noch 0.1.1).
+
 ## 0.2.0 — 2026-12-20
 
 - Dev-Container, Image und Builder tragen die Kennung des Clones im Namen
