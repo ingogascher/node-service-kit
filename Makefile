@@ -37,7 +37,7 @@ DEV_IMAGE_BEFORE = $(shell docker image inspect -f '{{.Id}}' $(DEV_IMAGE) 2>/dev
 
 entfaellt = @echo "  $@: entfällt — $(1)"
 
-.PHONY: help quality quality-ci cs cs-fast audit tests lint format typecheck complexity dead-code duplication \
+.PHONY: help test-namen quality quality-ci cs cs-fast audit tests lint format typecheck complexity dead-code duplication \
 	architecture policy deps-audit secrets outdated test-unit test-integration test-contract test-e2e coverage \
 	build dev-ensure dev-up dev-down dev-shell lock
 
@@ -53,7 +53,7 @@ quality-ci: export GATE_CI := 1
 quality-ci: cs audit tests ## Dasselbe Gate, wie es die CI fährt (outdated nur Warnung)
 
 # Ohne die Typprüfung (tsc) und ohne Tests.
-cs-fast: lint complexity duplication architecture ## Schnelle Prüfung ohne Typprüfung und Tests
+cs-fast: test-namen lint complexity duplication architecture ## Schnelle Prüfung ohne Typprüfung und Tests
 
 cs: lint typecheck complexity dead-code duplication architecture policy ## Statische Prüfung
 
@@ -95,7 +95,10 @@ outdated: dev-ensure ## Direkte Abhängigkeiten hinter der neuesten Version (in 
 
 # --- Tests: offline und deterministisch; die Suite läuft je Gate einmal, coverage liest diesen Lauf ----------
 
-tests: test-unit test-integration test-contract test-e2e coverage ## Alle Tests
+tests: test-namen test-unit test-integration test-contract test-e2e coverage ## Alle Tests
+
+test-namen: ## Namen je Clone (tests/clone-namen.sh, auf dem Host, ohne Container)
+	@bash tests/clone-namen.sh
 
 test-unit: dev-ensure ## vitest (schreibt die Abdeckung)
 	$(NPM) test -- --coverage
