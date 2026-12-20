@@ -41,6 +41,7 @@ ihn), nie mit lokalem Node.
 | `make quality`    | komplettes Gate: cs → audit → tests — vor jedem Push und jedem Tag         |
 | `make quality-ci` | dasselbe Gate wie in der CI: veraltete Abhängigkeiten warnen nur           |
 | `make cs-fast`    | schnelle Prüfung ohne Typprüfung und Tests (lint, complexity, duplication) |
+| `make test-namen` | Namen je Clone: alles, was `make` anlegt, trägt die Kennung des Clones (ohne Container) |
 | `make format`     | Lint-Befunde und Format korrigieren (eslint, prettier)                     |
 | `make build`      | `dist/` bauen (`tsc`), dasselbe wie `prepare`                              |
 | `make lock`       | `package-lock.json` nach einer Änderung an `package.json` nachziehen       |

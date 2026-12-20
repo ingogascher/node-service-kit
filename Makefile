@@ -10,15 +10,19 @@
 # /app/node_modules liegt ein tmpfs, so verdeckt ein node_modules/ im Arbeitsbaum sie nie und nichts, was der Container
 # installiert, landet auf dem Host.
 
-DEV_IMAGE     := node-service-kit-build
-DEV_CONTAINER := node-service-kit-dev
+# Alle Namen tragen die Kennung dieses Clones (Pfad des Verzeichnisses): zwei Clones teilen keinen Container, kein
+# Image, kein Netz und keinen Builder; der Paket-Cache bleibt je Kit geteilt. Werte von der Befehlszeile gehen vor.
+KENNUNG := $(shell printf %s "$(CURDIR)" | sha256sum | cut -c1-8)
+PREFIX  := node-service-kit-$(KENNUNG)
+DEV_IMAGE     := $(PREFIX)-build
+DEV_CONTAINER := $(PREFIX)-dev
 DEV_EXEC      := docker exec $(DEV_CONTAINER)
 NPM           := $(DEV_EXEC) npm
 
 # Image-Builds nutzen nie den Docker-Build-Cache: er wird vor dem Build geleert und danach wieder — auch wenn der
 # Build scheitert; es zählt dessen Exit-Code. Gebaut wird im eigenen Builder (Speicherlimit BUILDER_MEMORY), geleert
 # nur dieser — nie der Standard-Builder „default“ von Docker. --pull: das Basis-Image immer frisch.
-BUILDER        ?= bau-node-service-kit
+BUILDER        ?= $(PREFIX)-bau
 BUILDER_MEMORY ?= 4g
 DEV_MEMORY     ?= 2g
 ENSURE_BUILDER := docker buildx inspect $(BUILDER) >/dev/null 2>&1 \
