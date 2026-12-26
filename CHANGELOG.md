@@ -4,6 +4,7 @@
 
 - `make secrets` prüft auch in einem Submodul die ganze Historie: Der Dev-Container bekommt das Git-Verzeichnis des Clones nur
   lesend. Bisher fand gitleaks dort null Commits und war trotzdem grün. Ohne lesbare Historie ist der Schritt jetzt rot.
+- Abhängigkeit aktualisiert: `typescript-eslint` 8.76.0.
 
 ## 0.2.1 — 2026-12-20
 
