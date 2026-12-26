@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2 — 2026-12-26
+
+- `make secrets` prüft auch in einem Submodul die ganze Historie: Der Dev-Container bekommt das Git-Verzeichnis des Clones nur
+  lesend. Bisher fand gitleaks dort null Commits und war trotzdem grün. Ohne lesbare Historie ist der Schritt jetzt rot.
+
 ## 0.2.1 — 2026-12-20
 
 - `package.json` und `package-lock.json` tragen die Version des Tags (bis 0.2.0 stand dort noch 0.1.1).

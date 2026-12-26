@@ -1,6 +1,6 @@
 {
   "name": "node-service-kit",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "description": "Bausteine der Node-Services (privat): bisher nur das Gerüst",
   "license": "MIT",

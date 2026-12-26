@@ -30,6 +30,10 @@ ENSURE_BUILDER := docker buildx inspect $(BUILDER) >/dev/null 2>&1 \
 BUILD := docker buildx build --builder $(BUILDER) --load --no-cache --pull
 FREE_BUILD_CACHE := docker buildx prune --builder $(BUILDER) -af >/dev/null || echo "Warnung: Build-Cache nicht geleert" >&2
 LABEL_DEV := --label dev-umgebung.projekt=node-service-kit
+# Das Git-Verzeichnis des Clones, nur lesend: Bei einem Submodul liegt es außerhalb des Arbeitsbaums; ohne es fände
+# gitleaks null Commits und endete trotzdem mit Exit 0.
+GIT_MOUNT = $(shell dir=$$(git rev-parse --absolute-git-dir 2>/dev/null) && echo "-v '$$dir':/gitdir:ro")
+GIT_EXEC := docker exec -e GIT_DIR=/gitdir -e GIT_WORK_TREE=/app $(DEV_CONTAINER)
 # Woraus das Dev-Image entsteht: Dockerfile und package.json/package-lock.json (npm ci). Ihr Hash ist ein Label des
 # Dev-Images; dev-ensure baut neu, wenn der laufende Container ein anderes trägt — so läuft keine Prüfung auf einem
 # Image oder Paketen, die älter sind als Dockerfile oder Lock-Datei.
@@ -91,8 +95,10 @@ audit: deps-audit secrets outdated ## Abhängigkeiten und Geheimnisse
 deps-audit: dev-ensure ## npm audit über die Laufzeit-Abhängigkeiten (ab high rot; braucht das Netz)
 	$(NPM) run audit
 
-secrets: dev-ensure ## gitleaks über die ganze Git-Historie
-	$(DEV_EXEC) gitleaks git . --no-banner --redact
+secrets: dev-ensure ## gitleaks über die ganze Git-Historie; ohne lesbare Historie rot
+	@$(GIT_EXEC) git rev-parse --verify -q HEAD >/dev/null \
+		|| { echo "secrets: keine lesbare Git-Historie im Dev-Container (/gitdir) — make dev-up" >&2; exit 1; }
+	$(GIT_EXEC) gitleaks git /app --no-banner --redact
 
 outdated: dev-ensure ## Direkte Abhängigkeiten hinter der neuesten Version (in der CI nur Warnung; braucht das Netz)
 	$(DEV_EXEC) env GATE_CI="$(GATE_CI)" npm run outdated
@@ -142,7 +148,7 @@ dev-up: ## Dev-Container bauen und (neu) starten
 	-docker rm -fv $(DEV_CONTAINER) 2>/dev/null
 	docker run -d --name $(DEV_CONTAINER) --memory=$(DEV_MEMORY) --security-opt no-new-privileges $(LABEL_DEV) \
 		--user "$$(id -u):$$(id -g)" -e HOME=/tmp \
-		-v "$(CURDIR)":/app --tmpfs /app/node_modules:mode=1777,exec -w /app $(DEV_IMAGE) sleep infinity
+		$(GIT_MOUNT) -v "$(CURDIR)":/app --tmpfs /app/node_modules:mode=1777,exec -w /app $(DEV_IMAGE) sleep infinity
 	@before='$(DEV_IMAGE_BEFORE)'; now=$$(docker image inspect -f '{{.Id}}' $(DEV_IMAGE)); \
 		if [ -n "$$before" ] && [ "$$before" != "$$now" ]; then \
 			docker rmi "$$before" >/dev/null && echo "vorheriges Dev-Image $$before entfernt" \
