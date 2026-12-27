@@ -65,7 +65,8 @@ const bytes = await fetcher.fetch('https://images.example.org/a.jpg');
 - Höchstens `maxConcurrent` Abrufe zugleich, die übrigen der Reihe nach. `timeoutMs` zählt ab dem Verlassen der Schlange, für den ganzen
   Abruf samt Umleitungen.
 - Antwortet die Quelle mit 429, ruht der ganze `Fetcher`, solange `Retry-After` es sagt (ohne Angabe 60 Sekunden). Was wartet oder neu
-  kommt, scheitert sofort.
+  kommt, scheitert sofort. Länger als einen Tag ruht er nie.
+- `fetcher.allows(adresse)` sagt vorab, ob eine Adresse die Regeln erfüllt.
 
 `AddressRefused` heißt: Die Adresse verstößt gegen die Regeln. `FetchFailed` nennt den Grund in `reason` (Liste: `FetchFailure`), dazu
 `status` und bei `throttled` und `paused` den Rest der Pause in `retryAfterSeconds`.
@@ -92,26 +93,26 @@ await cache.put(key, webp);
 const found = await cache.get(key); // undefined, wenn nicht da
 ```
 
-Ist kein Platz mehr, geht zuerst, was am längsten nicht gelesen wurde, auch nach einem Neustart. Das Verzeichnis gehört dem Baustein
-allein, und nur ein Prozess benutzt es zugleich.
+Ist kein Platz mehr, geht zuerst, was am längsten nicht gelesen wurde, auch nach einem Neustart. Nur ein Prozess
+benutzt das Verzeichnis zugleich; fremde Dateien darin bleiben unberührt.
 
 ### Logs und Traces
 
 ```ts
 import { createLogger, startTelemetry } from 'node-service-kit/observability';
 
-startTelemetry(); // vor dem Bau der App
+const telemetry = startTelemetry(); // vor dem Bau der App; beim Beenden: await telemetry.shutdown()
 const app = fastify({
   loggerInstance: createLogger(process.env),
-  // Die Request-ID von Fastify hat im Log-Vertrag kein Feld; die Zeilen einer Anfrage verbindet der Trace.
-  childLoggerFactory: (parent, _bindings, options) => parent.child({}, options),
 });
 ```
 
 Name, Version, Umgebung und Collector kommen aus den Variablen `OTEL_*`; fehlt eine der ersten drei, startet der Service nicht.
-Eigene Felder stehen unter `attributes`, `event.name` oben. Was der Vertrag nicht erlaubt, fällt weg und wird gezählt
+Eigene Felder stehen unter `attributes`, die des Vertrags (etwa `event.name`, `user.id`) oben; das gilt auch für Logger aus
+`child`. Was der Vertrag nicht erlaubt, fällt weg und wird gezählt
 (`log.dropped_attributes`), zu Langes wird gekürzt (`log.truncated`). Query-Strings eingehender Anfragen stehen weder im Log noch im
-Trace. Fastifys eigene Antwort auf eine unbekannte Adresse nennt sie in der Meldung samt Query-String: der Service setzt einen eigenen
+Trace, Adresse und Browserkennung der Person nicht im Trace. Das SDK sendet auch Messwerte; `OTEL_METRICS_EXPORTER=none` schaltet das
+ab. Fastifys eigene Antwort auf eine unbekannte Adresse nennt sie in der Meldung samt Query-String: der Service setzt einen eigenen
 `setNotFoundHandler`.
 
 ## Quality Gate

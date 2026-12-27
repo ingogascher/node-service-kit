@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { requireLimits } from '../limits.js';
 
 const UNFINISHED = '.tmp';
+/** The names this cache gives; everything else in the directory is not its own. */
+const OWN_NAME = /^[0-9a-f]{64}$/;
 
 /** The files by name with their size, the one read last at the end. */
 type Files = Map<string, number>;
@@ -52,20 +54,28 @@ export class FileCache {
   public put(key: string, bytes: Buffer): Promise<void> {
     return this.inTurn(async (files) => {
       const name = nameOf(key);
-      await this.remove(files, name);
       if (bytes.length > this.maxBytes) {
+        await this.remove(files, name);
         return;
       }
-      for (const oldest of files.keys()) {
-        if (this.usedBytes + bytes.length <= this.maxBytes) {
-          break;
-        }
-        await this.remove(files, oldest);
-      }
+      await this.makeRoom(files, bytes.length - (files.get(name) ?? 0), name);
       await this.write(name, bytes);
+      this.forget(files, name);
       files.set(name, bytes.length);
       this.usedBytes += bytes.length;
     });
+  }
+
+  /** Removes what was not read for the longest time until there is room; the file about to be replaced stays. */
+  private async makeRoom(files: Files, needed: number, replaced: string): Promise<void> {
+    for (const oldest of files.keys()) {
+      if (this.usedBytes + needed <= this.maxBytes) {
+        return;
+      }
+      if (oldest !== replaced) {
+        await this.remove(files, oldest);
+      }
+    }
   }
 
   /** Runs after everything that came before, with the list of files; a failed reading of it is repeated next time. */
@@ -82,7 +92,7 @@ export class FileCache {
     for (const name of await readdir(this.directory)) {
       if (name.endsWith(UNFINISHED)) {
         await rm(join(this.directory, name), { force: true });
-      } else {
+      } else if (OWN_NAME.test(name)) {
         const { size, mtimeMs } = await stat(join(this.directory, name));
         found.push({ name, size, used: mtimeMs });
       }
@@ -96,7 +106,7 @@ export class FileCache {
   private async write(name: string, bytes: Buffer): Promise<void> {
     const unfinished = join(this.directory, `${randomUUID()}${UNFINISHED}`);
     try {
-      await writeFile(unfinished, bytes);
+      await writeFile(unfinished, bytes, { flush: true });
       await rename(unfinished, join(this.directory, name));
     } catch (error) {
       await rm(unfinished, { force: true });
@@ -105,11 +115,14 @@ export class FileCache {
     await this.markUsed(name);
   }
 
-  /** Notes the use as the time of the file, so that the order survives a restart; every use is later than the last. */
+  /**
+   * Notes the use as the time of the file, so that the order survives a restart; every use is later than the last. Where that
+   * is not possible, only the order after a restart is lost, never the file.
+   */
   private async markUsed(name: string): Promise<void> {
     this.lastUse = Math.max(Date.now(), Math.floor(this.lastUse) + 1);
     const time = new Date(this.lastUse);
-    await utimes(join(this.directory, name), time, time);
+    await utimes(join(this.directory, name), time, time).catch(() => undefined);
   }
 
   private async remove(files: Files, name: string): Promise<void> {

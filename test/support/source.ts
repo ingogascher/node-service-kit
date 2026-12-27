@@ -17,6 +17,8 @@ export const HOST = 'images.example';
 export const OTHER_HOST = 'other.example';
 export const FOREIGN_HOST = 'foreign.example';
 export const PUBLIC_ADDRESS = '93.184.215.14';
+/** A public address nobody answers at. */
+export const UNREACHABLE_ADDRESS = '93.184.215.99';
 
 export const OPTIONS: FetchOptions = {
   hosts: [HOST, OTHER_HOST],
@@ -58,7 +60,9 @@ export async function sourceAnswering(
     resolve: resolve ?? (() => Promise.resolve([PUBLIC_ADDRESS])),
     connect: (address) => {
       connections.push(address);
-      return connect(port, '127.0.0.1');
+      return address === UNREACHABLE_ADDRESS
+        ? connect(port, '127.0.0.99')
+        : connect(port, '127.0.0.1');
     },
   };
   return { fetcher: new Fetcher({ ...OPTIONS, ...options }, network), requests, connections };

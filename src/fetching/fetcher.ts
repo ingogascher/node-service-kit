@@ -37,7 +37,15 @@ export class Fetcher {
     const { maxBytes, timeoutMs, maxRedirects, maxConcurrent } = options;
     requireLimits({ maxBytes, timeoutMs, maxConcurrent });
     requireLimits({ maxRedirects }, 0);
+    if (!/^[\x20-\x7e]+$/.test(options.userAgent)) {
+      throw new TypeError('userAgent must be one line of plain characters');
+    }
     this.queue = new Queue(maxConcurrent);
+  }
+
+  /** Whether the address keeps the rules, so that it could be fetched. */
+  public allows(address: string): boolean {
+    return this.allowed(address) !== undefined;
   }
 
   /** The bytes behind the address; rejects with AddressRefused or FetchFailed. */
@@ -48,12 +56,14 @@ export class Fetcher {
     }
     this.refuseDuringPause();
     return this.queue.run(async () => {
-      this.refuseDuringPause();
-      const timeout = AbortSignal.timeout(this.options.timeoutMs);
+      const timeout = new AbortController();
+      const timer = setTimeout(() => timeout.abort(), this.options.timeoutMs);
       try {
-        return await this.follow(url, timeout);
+        return await this.follow(url, timeout.signal);
       } catch (error) {
-        throw asFailure(error, timeout);
+        throw asFailure(error, timeout.signal);
+      } finally {
+        clearTimeout(timer);
       }
     });
   }
@@ -97,26 +107,40 @@ export class Fetcher {
     throw new FetchFailed('redirect');
   }
 
-  /** Asks exactly the address that was checked: the name is not resolved a second time. */
+  /** Asks exactly the addresses that were checked, one after the other: the name is not resolved a second time. */
   private async ask(url: URL, timeout: AbortSignal): Promise<IncomingMessage> {
     const addresses = await orAbort(this.network.resolve(url.hostname), timeout);
-    const [address] = addresses;
-    if (address === undefined || !addresses.every(isPublicAddress)) {
+    if (addresses.length === 0 || !addresses.every(isPublicAddress)) {
       throw new FetchFailed('private-address');
     }
+    this.refuseDuringPause();
+    let failure: unknown;
+    for (const address of addresses) {
+      try {
+        return await this.askAddress(url, address, timeout);
+      } catch (error) {
+        failure = error;
+      }
+    }
+    throw failure;
+  }
+
+  private askAddress(url: URL, address: string, timeout: AbortSignal): Promise<IncomingMessage> {
     return new Promise((resolve, reject) => {
       const request = httpsRequest(url, {
         // Without an agent: with one, Node ignores this connection and resolves the name again.
+        createConnection: () => this.network.connect(address, url.hostname),
         // Node knows the port of https only from an agent and would name port 80 to the source.
         defaultPort: HTTPS_PORT,
-        createConnection: () => this.network.connect(address, url.hostname),
         headers: { 'user-agent': this.options.userAgent, accept: '*/*' },
         signal: timeout,
       });
       for (const header of TRACE_HEADERS) {
         request.removeHeader(header);
       }
-      request.on('response', resolve).on('error', reject).end();
+      // An answer that changes the protocol ends the request without a response and without an error.
+      const closed = () => reject(new Error('closed without a response'));
+      request.on('response', resolve).on('error', reject).on('close', closed).end();
     });
   }
 
@@ -166,7 +190,7 @@ function asFailure(error: unknown, timeout: AbortSignal): FetchFailed {
 async function orAbort<Result>(promise: Promise<Result>, signal: AbortSignal): Promise<Result> {
   let abort: () => void = () => undefined;
   const aborted = new Promise<never>((_resolve, reject) => {
-    abort = () => reject(signal.reason as Error);
+    abort = () => reject(new Error('aborted'));
     signal.addEventListener('abort', abort, { once: true });
   });
   try {

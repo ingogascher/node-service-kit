@@ -9,6 +9,7 @@ import {
   PUBLIC_ADDRESS,
   redirectTo,
   sourceAnswering,
+  UNREACHABLE_ADDRESS,
   type Answer,
 } from './support/source.js';
 
@@ -102,6 +103,7 @@ describe('005 TC-003 only the listed hosts, also after redirects', () => {
     // then
     expect(failure).toBeInstanceOf(AddressRefused);
     expect(connections).toEqual([]);
+    expect(fetcher.allows(refused)).toBe(false);
   });
 });
 
@@ -148,6 +150,20 @@ describe('005 TC-004 never into the own network', () => {
     // then
     expect(failure).toMatchObject({ name: 'FetchFailed', reason: 'private-address' });
     expect(connections).toEqual([]);
+  });
+
+  it('005 TC-004 two public addresses, nobody at the first: the second is asked', async () => {
+    // given
+    const { fetcher, connections } = await sourceAnswering(givesTheFile, {
+      resolve: () => Promise.resolve([UNREACHABLE_ADDRESS, PUBLIC_ADDRESS]),
+    });
+
+    // when
+    const bytes = await fetcher.fetch(address('/'));
+
+    // then
+    expect(bytes).toEqual(FILE);
+    expect(connections).toEqual([UNREACHABLE_ADDRESS, PUBLIC_ADDRESS]);
   });
 
   it('005 TC-004 public, private after a redirect: no second connection', async () => {
@@ -199,6 +215,20 @@ describe('005 TC-006 the limit of the size', () => {
     // then
     expect(failure).toMatchObject({ reason: 'too-large' });
   });
+
+  it.each(['', 'two\nlines'])(
+    '005 TC-006 %j as user agent: the fetcher cannot be built',
+    (userAgent) => {
+      // given
+      const options = { ...OPTIONS, userAgent };
+
+      // when
+      const building = () => new Fetcher(options);
+
+      // then
+      expect(building).toThrow('userAgent');
+    },
+  );
 
   it.each(['maxBytes', 'timeoutMs', 'maxRedirects', 'maxConcurrent'] as const)(
     '005 TC-006 %s missing: the fetcher cannot be built',
@@ -260,6 +290,30 @@ describe('005 TC-007 the time limit of a fetch', () => {
     // then
     expect(failure).toMatchObject({ reason: 'timeout' });
     expect(performance.now() - start).toBeLessThan(LIMIT_MS * 2);
+  });
+
+  it('005 TC-007 the source changes the protocol: no file, the next fetch runs', async () => {
+    // given
+    const { fetcher } = await sourceAnswering(
+      (request, response) => {
+        if (request.url === '/next') {
+          response.end(FILE);
+        } else {
+          request.socket.end(
+            'HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: other\r\n\r\n',
+          );
+        }
+      },
+      { options: { timeoutMs: LIMIT_MS, maxConcurrent: 1 } },
+    );
+
+    // when
+    const failure = await failureOf(fetcher.fetch(address('/')));
+    const next = await fetcher.fetch(address('/next'));
+
+    // then
+    expect(failure).toMatchObject({ reason: 'connection' });
+    expect(next).toEqual(FILE);
   });
 
   it('005 TC-007 the name is never resolved: aborted at the limit', async () => {
@@ -328,6 +382,9 @@ describe('005 TC-009 a pause after being throttled', () => {
     ['a time in 30 seconds, after 29', new Date(NOW.getTime() + 30_000).toUTCString(), 29, 1],
     ['nothing said, after 59', undefined, 59, 1],
     ['something unreadable, after 59', 'soon', 59, 1],
+    ['a negative number, after 59', '-5', 59, 1],
+    ['no end, after 59', '1e999', 59, 1],
+    ['a thousand years, after a day less a second', '31536000000', 86_399, 1],
   ])('005 TC-009 %s: refused at once', async (_case, retryAfter, after, rest) => {
     // given
     vi.useFakeTimers({ toFake: ['Date'], now: NOW });
@@ -360,6 +417,29 @@ describe('005 TC-009 a pause after being throttled', () => {
 
     // then
     expect(bytes).toEqual(FILE);
+  });
+
+  it('005 TC-009 a running fetch is redirected during the pause: its target is not asked', async () => {
+    // given
+    let redirect: () => void = () => undefined;
+    const { fetcher, requests } = await sourceAnswering((request, response) => {
+      if (request.url === '/running') {
+        redirect = () => redirectTo(response, address('/target'));
+      } else {
+        response.writeHead(429, { 'retry-after': '30' }).end();
+      }
+    });
+    const running = failureOf(fetcher.fetch(address('/running')));
+    await vi.waitFor(() => expect(requests).toHaveLength(1));
+    await failureOf(fetcher.fetch(address('/throttled')));
+
+    // when
+    redirect();
+    const failure = await running;
+
+    // then
+    expect(failure).toMatchObject({ reason: 'paused', retryAfterSeconds: 30 });
+    expect(requests).toEqual([`${HOST}/running`, `${HOST}/throttled`]);
   });
 
   it('005 TC-009 two running, three waiting, the first gets 429: none of the three goes out', async () => {

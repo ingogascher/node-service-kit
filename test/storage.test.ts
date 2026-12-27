@@ -1,8 +1,27 @@
 import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { FileCache } from '../src/storage/index.js';
+
+/** What the file system refuses in a test: writing a file of this size, noting a time. */
+const failing: { write: number; utimes: boolean } = vi.hoisted(() => ({
+  write: -1,
+  utimes: false,
+}));
+vi.mock('node:fs/promises', async (original) => {
+  const real = await original<typeof import('node:fs/promises')>();
+  return {
+    ...real,
+    writeFile: (...args: Parameters<typeof real.writeFile>) =>
+      (args[1] as Buffer).length === failing.write
+        ? Promise.reject(new Error('no space'))
+        : real.writeFile(...args),
+    utimes: (...args: Parameters<typeof real.utimes>) =>
+      failing.utimes ? Promise.reject(new Error('not permitted')) : real.utimes(...args),
+  };
+});
+afterEach(() => Object.assign(failing, { write: -1, utimes: false }));
 
 const ENTRY_BYTES = 100;
 const LIMIT = 3 * ENTRY_BYTES;
@@ -142,6 +161,50 @@ describe('005 TC-010 a cache with a limit', () => {
     await expect(storing).rejects.toThrow();
     expect(await readdir(directory)).toEqual([name]);
     expect(await cache.get('D')).toBeUndefined();
+  });
+
+  it('005 TC-010 replacing fails: the earlier file stays', async () => {
+    // given: writing fails for a file of 7 bytes only
+    const cache = new FileCache(await emptyDirectory(), LIMIT);
+    await cache.put('A', entry('A'));
+    failing.write = 7;
+
+    // when
+    const storing = cache.put('A', Buffer.from('another'));
+
+    // then
+    await expect(storing).rejects.toThrow('no space');
+    expect(await kept(cache, ['A'])).toEqual(['A']);
+  });
+
+  it('005 TC-010 the time of the reading cannot be noted: the file arrives', async () => {
+    // given
+    const cache = new FileCache(await emptyDirectory(), LIMIT);
+    failing.utimes = true;
+    await cache.put('A', entry('A'));
+
+    // when
+    const found = await cache.get('A');
+
+    // then
+    expect(found).toEqual(entry('A'));
+  });
+
+  it("005 TC-010 foreign files and directories in it: they stay and are in nobody's way", async () => {
+    // given
+    const directory = await emptyDirectory();
+    await mkdir(join(directory, 'lost+found'));
+    await writeFile(join(directory, 'notes.txt'), 'foreign');
+    const cache = new FileCache(directory, LIMIT);
+
+    // when
+    for (const key of ['A', 'B', 'C', 'D']) {
+      await cache.put(key, entry(key));
+    }
+
+    // then
+    expect(await kept(cache, ['A', 'B', 'C', 'D'])).toEqual(['B', 'C', 'D']);
+    expect(await readdir(directory)).toEqual(expect.arrayContaining(['lost+found', 'notes.txt']));
   });
 
   it('005 TC-010 a file that cannot be read: the caller learns of it', async () => {

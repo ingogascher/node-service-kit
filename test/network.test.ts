@@ -1,3 +1,4 @@
+import { lookup } from 'node:dns/promises';
 import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -5,8 +6,10 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:tls';
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { connectTo, internet } from '../src/fetching/network.js';
+
+vi.mock('node:dns/promises', () => ({ lookup: vi.fn() }));
 
 /** A key and a certificate for the name that nobody has signed. */
 async function untrustedCertificate(name: string): Promise<{ key: Buffer; cert: Buffer }> {
@@ -57,15 +60,20 @@ describe('005 TC-004 the way into the network', () => {
     expect(received).toEqual([]);
   });
 
-  it('005 TC-004 a name of this computer: all its addresses, none of them public', async () => {
-    // given the name every computer has for itself
-    const name = 'localhost';
+  it('005 TC-004 a name with several addresses: every one of them', async () => {
+    // given
+    const name = 'images.example';
+    vi.mocked(lookup).mockResolvedValue([
+      { address: '93.184.215.14', family: 4 },
+      { address: '10.0.0.1', family: 4 },
+    ] as never);
 
     // when
     const addresses = await internet.resolve(name);
 
     // then
-    expect(addresses).toContain('127.0.0.1');
+    expect(addresses).toEqual(['93.184.215.14', '10.0.0.1']);
+    expect(lookup).toHaveBeenCalledWith(name, { all: true });
   });
 
   it('005 TC-004 the port of https: nobody there on this computer, so no connection', async () => {

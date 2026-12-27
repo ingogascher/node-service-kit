@@ -1,25 +1,6 @@
-import { Writable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import { createLogger } from '../src/observability/index.js';
-
-const ENVIRONMENT = {
-  OTEL_SERVICE_NAME: 'notes-service',
-  OTEL_RESOURCE_ATTRIBUTES: 'service.version=1.2.3,deployment.environment.name=test',
-};
-
-type Line = Record<string, unknown>;
-
-/** A logger and the lines it has written. */
-function recordingLogger() {
-  const lines: Line[] = [];
-  const destination = new Writable({
-    write: (chunk: Buffer, _encoding, done) => {
-      lines.push(JSON.parse(chunk.toString()) as Line);
-      done();
-    },
-  });
-  return { log: createLogger(ENVIRONMENT, destination), lines };
-}
+import { ENVIRONMENT, recordingLogger } from './support/service.js';
 
 describe('005 TC-023 lines after the log contract', () => {
   it('005 TC-023 a message with an own field', () => {
@@ -119,6 +100,51 @@ describe('005 TC-023 lines after the log contract', () => {
     expect(lines[0]).toMatchObject({ attributes: { 'log.truncated': 'message' } });
   });
 
+  it('005 TC-023 a derived logger: its fields are in every line', () => {
+    // given
+    const { log, lines } = recordingLogger();
+    const derived = log.child({ component: 'import', reqId: 'req-1' }).child({ step: 2 });
+
+    // when
+    derived.info({ noteCount: 3 }, 'imported');
+
+    // then
+    expect(lines[0]).toMatchObject({
+      attributes: { component: 'import', req_id: 'req-1', step: 2, note_count: 3 },
+    });
+  });
+
+  it('005 TC-023 fields the contract knows, and a list: where the contract wants them', () => {
+    // given
+    const { log, lines } = recordingLogger();
+
+    // when
+    log.info(
+      { 'user.id': '42', 'http.route': '/notes/{id}', tags: ['a', 'b'], mixed: [{}] },
+      'read',
+    );
+
+    // then
+    expect(lines[0]).toMatchObject({
+      'user.id': '42',
+      'http.route': '/notes/{id}',
+      attributes: { tags: ['a', 'b'], 'log.dropped_attributes': 1 },
+    });
+  });
+
+  it('005 TC-023 an error without a name, a status that is none: the line still fulfils the contract', () => {
+    // given
+    const { log, lines } = recordingLogger();
+    const nameless = new (class extends Error {})('lost');
+
+    // when
+    log.error({ err: nameless, res: { statusCode: 0 } }, 'failed');
+
+    // then
+    expect(lines[0]).toMatchObject({ 'exception.type': 'Error', 'exception.message': 'lost' });
+    expect(lines[0]).not.toHaveProperty(['http.response.status_code']);
+  });
+
   it('005 TC-023 a path of 3,000 characters: cut, the line names the field', () => {
     // given
     const { log, lines } = recordingLogger();
@@ -142,7 +168,11 @@ describe('005 TC-023 lines after the log contract', () => {
       { ...ENVIRONMENT, OTEL_RESOURCE_ATTRIBUTES: 'deployment.environment.name=test' },
     ],
     ['OTEL_SERVICE_NAME', {}],
-  ])('005 TC-023 %s missing: the service does not start', (missing, environment) => {
+    [
+      'OTEL_RESOURCE_ATTRIBUTES',
+      { ...ENVIRONMENT, OTEL_RESOURCE_ATTRIBUTES: 'service.version=100%' },
+    ],
+  ])('005 TC-023 %s missing or unreadable: the service does not start', (missing, environment) => {
     // given an environment without the setting
 
     // when

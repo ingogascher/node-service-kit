@@ -1,7 +1,8 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import type { NodeSDK, NodeSDKConfiguration } from '@opentelemetry/sdk-node';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createLogger, startTelemetry } from '../src/observability/index.js';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { startTelemetry } from '../src/observability/index.js';
+import { recordingLogger } from './support/service.js';
 
 type SpanProcessor = NonNullable<NodeSDKConfiguration['spanProcessors']>[number];
 type EndedSpan = Parameters<SpanProcessor['onEnd']>[0];
@@ -18,6 +19,7 @@ const TRACE_ID = '0af7651916cd43dd8448eb211c80319c';
 let sdk: NodeSDK;
 
 beforeAll(() => {
+  vi.stubEnv('OTEL_METRICS_EXPORTER', 'none');
   sdk = startTelemetry({ spanProcessors: [inMemory] });
 });
 afterAll(() => sdk.shutdown());
@@ -32,14 +34,7 @@ describe('005 TC-024 the trace of a request that fetches', () => {
       received = request.headers;
       response.end('a file');
     });
-    const lines: string[] = [];
-    const log = createLogger(
-      {
-        OTEL_SERVICE_NAME: 'notes-service',
-        OTEL_RESOURCE_ATTRIBUTES: 'service.version=1.2.3,deployment.environment.name=test',
-      },
-      { write: (line) => void lines.push(line) },
-    );
+    const { log, lines } = recordingLogger();
     const app = fastify();
     app.get('/notes', async () => {
       log.info('a note is read');
@@ -49,7 +44,11 @@ describe('005 TC-024 the trace of a request that fetches', () => {
 
     // when
     const answer = await fetch(`${own}/notes?name=anna`, {
-      headers: { traceparent: `00-${TRACE_ID}-b7ad6b7169203331-01` },
+      headers: {
+        traceparent: `00-${TRACE_ID}-b7ad6b7169203331-01`,
+        'x-forwarded-for': '203.0.113.7',
+        'user-agent': 'phone-of-anna',
+      },
     });
     const text = await answer.text();
     await app.close();
@@ -63,8 +62,9 @@ describe('005 TC-024 the trace of a request that fetches', () => {
     ]);
     expect(texts).toContain('/notes');
     expect(texts.some((value) => value.includes('images.example'))).toBe(true);
-    expect(texts.filter((value) => value.includes('anna'))).toEqual([]);
-    expect(JSON.parse(lines[0] ?? '')).toMatchObject({ trace_id: TRACE_ID, trace_flags: '01' });
+    expect(texts.filter((value) => /anna|203\.0\.113\.7/.test(value))).toEqual([]);
+    expect(spans.flatMap((span) => Object.keys(span.attributes))).not.toContain('client.address');
+    expect(lines[0]).toMatchObject({ trace_id: TRACE_ID, trace_flags: '01' });
     expect(received).not.toHaveProperty('traceparent');
     expect(received['user-agent']).toBe('example/1.0 (https://example.org)');
   });
