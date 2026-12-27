@@ -7,6 +7,7 @@
 - `node-service-kit/images`: Zuschneiden auf ein Format nach dem, was im Bild auffällt, als WebP.
 - `node-service-kit/storage`: Dateien bis zu einer Obergrenze aufheben; zuerst geht, was am längsten nicht gelesen wurde.
 - `node-service-kit/observability`: Logs nach `log-entry.v1` mit pino, Traces für `node:http` und Fastify.
+- Das fertige Paket hängt als Archiv am GitHub-Release (`make package`); so installiert ein Service ohne fremde Skripte.
 
 ## 0.2.2 — 2026-12-26
 

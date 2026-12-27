@@ -8,27 +8,14 @@ Node ≥ 26, ESM, TypeScript strict.
 
 ## Einbinden
 
-Das Paket liegt nicht auf npm; ein Service holt es direkt aus dem Git-Repo, in einer Version `vX.Y.Z`:
+Das Paket liegt nicht auf npm; ein Service holt das fertige Archiv vom GitHub-Release, in einer Version `vX.Y.Z`:
 
 ```sh
-npm install git+https://github.com/ingogascher/node-service-kit.git#v0.3.0
+npm install --ignore-scripts https://github.com/ingogascher/node-service-kit/releases/download/v0.3.0/node-service-kit-0.3.0.tgz
 ```
 
-Das schreibt in `package.json`:
-
-```json
-"dependencies": {
-  "node-service-kit": "git+https://github.com/ingogascher/node-service-kit.git#v0.3.0"
-}
-```
-
-Das Repo enthält kein `dist/`: beim Einbinden klont npm das Tag, installiert die Entwicklungsabhängigkeiten und führt
-das Skript `prepare` aus, das mit `tsc` `dist/` baut. Der Verbraucher braucht dafür nichts
-weiter; `exports` in `package.json` verweist auf dieses `dist/`.
-
-```ts
-import { version } from 'node-service-kit';
-```
+`package-lock.json` hält seine Prüfsumme fest; nichts wird beim Einbinden gebaut, der Service installiert ohne fremde Skripte. Der Weg
+über das Git-Tag (`git+https://…#v0.3.0`) baut mit dem Skript `prepare` und scheitert deshalb mit `--ignore-scripts`.
 
 ## Bausteine
 
@@ -129,6 +116,7 @@ ihn), nie mit lokalem Node.
 | `make format`     | Lint-Befunde und Format korrigieren (eslint, prettier)                                  |
 | `make build`      | `dist/` bauen (`tsc`), dasselbe wie `prepare`                                           |
 | `make lock`       | `package-lock.json` nach einer Änderung an `package.json` nachziehen                    |
+| `make package`    | Archiv für das GitHub-Release: `dist/node-service-kit-<version>.tgz`                    |
 | `make help`       | alle Ziele                                                                              |
 
 Die Schritte: `lint` (eslint recommended-type-checked, prettier, hadolint), `typecheck` (`tsc --noEmit`, strict),

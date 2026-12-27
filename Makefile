@@ -47,7 +47,7 @@ entfaellt = @echo "  $@: entfällt — $(1)"
 
 .PHONY: help test-namen quality quality-ci cs cs-fast audit tests lint format typecheck complexity dead-code duplication \
 	architecture policy deps-audit secrets outdated test-unit test-integration test-contract test-e2e coverage \
-	build dev-ensure dev-up dev-down dev-shell lock
+	build package dev-ensure dev-up dev-down dev-shell lock
 
 help: ## Diese Hilfe
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -129,6 +129,11 @@ coverage: dev-ensure ## Abdeckung aus dem Lauf oben; rot unter der Untergrenze i
 
 build: dev-ensure ## dist/ bauen (tsc) — dasselbe, was `prepare` beim Einbinden per Git-Tag tut
 	$(NPM) run build
+
+package: dev-ensure ## dist/node-service-kit-<version>.tgz: genau die Datei, die an das GitHub-Release kommt
+	$(DEV_EXEC) rm -rf dist
+	$(NPM) run build
+	$(NPM) pack --ignore-scripts --pack-destination dist
 
 # Nach einer Änderung an package.json: package-lock.json nachziehen. Das Dev-Image trägt die Pakete; dev-ensure baut
 # es danach beim nächsten Schritt neu.
