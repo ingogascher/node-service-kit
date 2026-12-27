@@ -1,6 +1,6 @@
 import sharp, { type Sharp } from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { cropToWebp, UnusableImage } from '../src/images/index.js';
+import { cropToWebp, shrinkToWebp, UnusableImage } from '../src/images/index.js';
 
 const LARGE = { width: 1280, height: 960, maxPixels: 50_000_000 };
 const SMALL = { width: 720, height: 540, maxPixels: 50_000_000 };
@@ -190,5 +190,62 @@ describe('005 TC-006 the limit of the pixels', () => {
 
     // then
     await expect(cropping).rejects.toThrow('maxPixels');
+  });
+});
+
+describe('010 TC-023 the whole image, only smaller', () => {
+  const OPTIONS = { width: 960, maxPixels: 50_000_000 };
+
+  it.each([
+    ['2000 × 1000', () => plain(2000, 1000).jpeg().toBuffer(), 960, 480],
+    ['1000 × 2000', () => plain(1000, 2000).jpeg().toBuffer(), 960, 1920],
+    ['300 × 200, never enlarged', () => plain(300, 200).jpeg().toBuffer(), 300, 200],
+    ['an animated GIF 1200 × 600', () => animated(1200, 600), 960, 480],
+    [
+      'a photo of 1000 × 2000 stored on its side',
+      () => plain(2000, 1000).jpeg().withMetadata({ orientation: 6 }).toBuffer(),
+      960,
+      1920,
+    ],
+  ])('010 TC-023 %s', async (_case, image, width, height) => {
+    // given
+    const bytes = await image();
+
+    // when
+    const shrunk = await shrinkToWebp(bytes, OPTIONS);
+
+    // then
+    const result = await sharp(shrunk).metadata();
+    expect(result).toMatchObject({ format: 'webp', width, height });
+    expect(result.pages ?? 1).toBe(1);
+  });
+
+  it('010 TC-023 a transparent ground stays transparent', async () => {
+    // given
+    const image = await sharp({
+      create: { width: 40, height: 30, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+    })
+      .png()
+      .toBuffer();
+
+    // when
+    const shrunk = await shrinkToWebp(image, OPTIONS);
+
+    // then
+    expect((await sharp(shrunk).stats()).isOpaque).toBe(false);
+  });
+
+  it.each([
+    ['a TIFF', () => plain(40, 30).tiff().toBuffer(), OPTIONS],
+    ['too many pixels', () => plain(101, 100).png().toBuffer(), { width: 40, maxPixels: 10_000 }],
+  ])('010 TC-023 %s: refused', async (_case, image, options) => {
+    // given
+    const bytes = await image();
+
+    // when
+    const shrinking = shrinkToWebp(bytes, options);
+
+    // then
+    await expect(shrinking).rejects.toBeInstanceOf(UnusableImage);
   });
 });
