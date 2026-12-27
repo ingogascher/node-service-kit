@@ -26,7 +26,7 @@ export class FileCache {
     requireLimits({ maxBytes });
   }
 
-  /** The file stored under the key, if it is there. */
+  /** The file stored under the key, if it is there; one that someone else cut short counts as missing. */
   public get(key: string): Promise<Buffer | undefined> {
     return this.inTurn(async (files) => {
       const name = nameOf(key);
@@ -36,6 +36,10 @@ export class FileCache {
       }
       try {
         const bytes = await readFile(join(this.directory, name));
+        if (bytes.length !== size) {
+          await this.remove(files, name);
+          return undefined;
+        }
         files.delete(name);
         files.set(name, size);
         await this.markUsed(name);
@@ -85,7 +89,7 @@ export class FileCache {
     return run;
   }
 
-  /** What an earlier process left, the one read last at the end; half-written files go. */
+  /** What an earlier process left, the one read last at the end; half-written and empty files go. */
   private async readDirectory(): Promise<Files> {
     await mkdir(this.directory, { recursive: true });
     const found: { name: string; size: number; used: number }[] = [];
@@ -94,7 +98,11 @@ export class FileCache {
         await rm(join(this.directory, name), { force: true });
       } else if (OWN_NAME.test(name)) {
         const { size, mtimeMs } = await stat(join(this.directory, name));
-        found.push({ name, size, used: mtimeMs });
+        if (size === 0) {
+          await rm(join(this.directory, name), { force: true });
+        } else {
+          found.push({ name, size, used: mtimeMs });
+        }
       }
     }
     found.sort((one, other) => one.used - other.used);

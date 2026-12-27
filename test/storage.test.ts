@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, stat, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -116,15 +116,19 @@ describe('005 TC-010 a cache with a limit', () => {
     expect(await usedBytes(directory)).toBe(ENTRY_BYTES);
   });
 
-  it('005 TC-010 a file removed by hand: as if it had never been there', async () => {
+  it.each<[string, (file: string) => Promise<void>, boolean]>([
+    ['removed', (file) => rm(file), false],
+    ['cut to nothing', (file) => truncate(file, 0), false],
+    ['cut to nothing before a restart', (file) => truncate(file, 0), true],
+  ])('005 TC-010 a file %s from outside: as if never stored', async (_case, damage, restart) => {
     // given
     const directory = await emptyDirectory();
     const cache = new FileCache(directory, LIMIT);
     await cache.put('A', entry('A'));
-    await Promise.all((await readdir(directory)).map((name) => rm(join(directory, name))));
+    await Promise.all((await readdir(directory)).map((name) => damage(join(directory, name))));
 
     // when
-    const found = await cache.get('A');
+    const found = await (restart ? new FileCache(directory, LIMIT) : cache).get('A');
 
     // then
     expect(found).toBeUndefined();

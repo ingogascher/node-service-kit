@@ -11,11 +11,11 @@ Node ≥ 26, ESM, TypeScript strict.
 Das Paket liegt nicht auf npm; ein Service holt das fertige Archiv vom GitHub-Release, in einer Version `vX.Y.Z`:
 
 ```sh
-npm install --ignore-scripts https://github.com/ingogascher/node-service-kit/releases/download/v0.3.0/node-service-kit-0.3.0.tgz
+npm install --ignore-scripts https://github.com/ingogascher/node-service-kit/releases/download/v0.3.1/node-service-kit-0.3.1.tgz
 ```
 
 `package-lock.json` hält seine Prüfsumme fest; nichts wird beim Einbinden gebaut, der Service installiert ohne fremde Skripte. Der Weg
-über das Git-Tag (`git+https://…#v0.3.0`) baut mit dem Skript `prepare` und scheitert deshalb mit `--ignore-scripts`.
+über das Git-Tag (`git+https://…#v0.3.1`) baut mit dem Skript `prepare` und scheitert deshalb mit `--ignore-scripts`.
 
 ## Bausteine
 
@@ -25,6 +25,7 @@ Die Pakete, auf denen ein Baustein aufbaut, sind `peerDependencies`: Der Service
 | -------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `node-service-kit/fetching`      | Dateien von wenigen fremden Hosts holen  | —                                                                                                               |
 | `node-service-kit/images`        | Bild auf ein Format zuschneiden          | `sharp`                                                                                                         |
+| `node-service-kit/queue`         | höchstens einige Aufgaben zugleich       | —                                                                                                               |
 | `node-service-kit/storage`       | Dateien bis zu einer Obergrenze aufheben | —                                                                                                               |
 | `node-service-kit/observability` | Logs nach `log-entry.v1`, Traces         | `pino`, `@opentelemetry/api`, `@opentelemetry/sdk-node`, `@opentelemetry/instrumentation-http`, `@fastify/otel` |
 
@@ -65,6 +66,9 @@ import { cropToWebp, UnusableImage } from 'node-service-kit/images';
 
 const webp = await cropToWebp(bytes, { width: 1280, height: 960, maxPixels: 50_000_000 });
 ```
+
+Ein großes Bild braucht dabei mehrere hundert MB. Wer Bilder von außen annimmt, schneidet deshalb nur wenige zugleich zu:
+`new Queue(1).run(() => cropToWebp(…))` aus `node-service-kit/queue`.
 
 Der Ausschnitt hat das Verhältnis von `width` zu `height` und zeigt, was im Bild am meisten auffällt. Er wird nie vergrößert: Gibt das
 Original weniger her, ist er kleiner. JPEG, PNG, WebP und GIF (erstes Bild), am Inhalt erkannt; alles andere, Beschädigtes und

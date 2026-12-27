@@ -1,9 +1,13 @@
-/** Runs at most a few tasks at once, the others in the order they came. */
+import { requireLimits } from '../limits.js';
+
+/** Runs at most a few tasks at once, the others in the order they came (`node-service-kit/queue`). */
 export class Queue {
   private running = 0;
   private waiting: { start: () => void; refuse: (reason: Error) => void }[] = [];
 
-  public constructor(private readonly maxConcurrent: number) {}
+  public constructor(private readonly maxConcurrent: number) {
+    requireLimits({ maxConcurrent });
+  }
 
   public async run<Result>(task: () => Promise<Result>): Promise<Result> {
     if (this.running >= this.maxConcurrent) {

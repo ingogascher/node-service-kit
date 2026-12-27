@@ -1,6 +1,6 @@
 {
   "name": "node-service-kit",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Bausteine der Node-Services: sicheres Holen, Zuschneiden, begrenzte Ablage, Logs und Traces",
   "license": "MIT",
@@ -26,6 +26,10 @@
     "./storage": {
       "types": "./dist/storage/index.d.ts",
       "default": "./dist/storage/index.js"
+    },
+    "./queue": {
+      "types": "./dist/queue/index.d.ts",
+      "default": "./dist/queue/index.js"
     },
     "./observability": {
       "types": "./dist/observability/index.d.ts",

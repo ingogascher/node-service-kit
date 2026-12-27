@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1 — 2026-12-27
+
+- `node-service-kit/queue`: `Queue` lässt höchstens einige Aufgaben zugleich laufen, etwa das Zuschneiden großer Bilder.
+- `FileCache`: Eine von außen gekürzte Datei gilt als nicht vorhanden.
+
 ## 0.3.0 — 2026-12-27
 
 - `node-service-kit/fetching`: Dateien von freigegebenen Hosts holen, nie ins eigene Netz, mit Grenzen für Größe, Zeit, Umleitungen und

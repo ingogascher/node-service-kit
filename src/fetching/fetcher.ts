@@ -6,7 +6,7 @@ import { AddressRefused, FetchFailed } from './errors.js';
 import { HTTPS_PORT, internet, type Network } from './network.js';
 import { Pause } from './pause.js';
 import { isPublicAddress } from './public-address.js';
-import { Queue } from './queue.js';
+import { Queue } from '../queue/queue.js';
 
 export interface FetchOptions {
   /** The hosts that may be asked, by their exact name; always over https on its own port. */
