@@ -1,8 +1,8 @@
 {
   "name": "node-service-kit",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "private": true,
-  "description": "Bausteine der Node-Services (privat): bisher nur das Gerüst",
+  "description": "Bausteine der Node-Services: sicheres Holen, Zuschneiden, begrenzte Ablage, Logs und Traces",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -14,6 +14,22 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./fetching": {
+      "types": "./dist/fetching/index.d.ts",
+      "default": "./dist/fetching/index.js"
+    },
+    "./images": {
+      "types": "./dist/images/index.d.ts",
+      "default": "./dist/images/index.js"
+    },
+    "./storage": {
+      "types": "./dist/storage/index.d.ts",
+      "default": "./dist/storage/index.js"
+    },
+    "./observability": {
+      "types": "./dist/observability/index.d.ts",
+      "default": "./dist/observability/index.js"
     }
   },
   "files": [
@@ -35,15 +51,50 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@fastify/otel": "^1.0.3",
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/instrumentation-http": "^0.303.0",
+    "@opentelemetry/sdk-node": "^0.303.0",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
+    "fastify": "^5.12.10",
     "jscpd": "^5.4.4",
     "knip": "^6.56.2",
+    "pino": "^10.4.0",
     "prettier": "^3.10.3",
+    "sharp": "^0.35.6",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "@fastify/otel": "^1.0.3",
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/instrumentation-http": "^0.303.0",
+    "@opentelemetry/sdk-node": "^0.303.0",
+    "pino": "^10.4.0",
+    "sharp": "^0.35.6"
+  },
+  "peerDependenciesMeta": {
+    "@fastify/otel": {
+      "optional": true
+    },
+    "@opentelemetry/api": {
+      "optional": true
+    },
+    "@opentelemetry/instrumentation-http": {
+      "optional": true
+    },
+    "@opentelemetry/sdk-node": {
+      "optional": true
+    },
+    "pino": {
+      "optional": true
+    },
+    "sharp": {
+      "optional": true
+    }
   }
 }
