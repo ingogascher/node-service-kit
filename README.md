@@ -11,11 +11,11 @@ Node ≥ 26, ESM, TypeScript strict.
 Das Paket liegt nicht auf npm; ein Service holt das fertige Archiv vom GitHub-Release, in einer Version `vX.Y.Z`:
 
 ```sh
-npm install --ignore-scripts https://github.com/ingogascher/node-service-kit/releases/download/v0.3.1/node-service-kit-0.3.1.tgz
+npm install --ignore-scripts https://github.com/ingogascher/node-service-kit/releases/download/v0.4.0/node-service-kit-0.4.0.tgz
 ```
 
 `package-lock.json` hält seine Prüfsumme fest; nichts wird beim Einbinden gebaut, der Service installiert ohne fremde Skripte. Der Weg
-über das Git-Tag (`git+https://…#v0.3.1`) baut mit dem Skript `prepare` und scheitert deshalb mit `--ignore-scripts`.
+über das Git-Tag (`git+https://…#v0.4.0`) baut mit dem Skript `prepare` und scheitert deshalb mit `--ignore-scripts`.
 
 ## Bausteine
 
@@ -73,6 +73,9 @@ Ein großes Bild braucht dabei mehrere hundert MB. Wer Bilder von außen annimmt
 Der Ausschnitt hat das Verhältnis von `width` zu `height` und zeigt, was im Bild am meisten auffällt. Er wird nie vergrößert: Gibt das
 Original weniger her, ist er kleiner. JPEG, PNG, WebP und GIF (erstes Bild), am Inhalt erkannt; alles andere, Beschädigtes und
 Bilder über `maxPixels` sind `UnusableImage`.
+
+Soll das ganze Bild bleiben, verkleinert `shrinkToWebp(bytes, { width: 960, maxPixels: 50_000_000 })` es auf höchstens diese Breite. Die
+Höhe folgt dem Seitenverhältnis, und durchsichtige Stellen bleiben durchsichtig. Sonst gilt dasselbe wie beim Zuschneiden.
 
 ### Aufheben
 

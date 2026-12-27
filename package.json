@@ -1,8 +1,8 @@
 {
   "name": "node-service-kit",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
-  "description": "Bausteine der Node-Services: sicheres Holen, Zuschneiden, begrenzte Ablage, Logs und Traces",
+  "description": "Bausteine der Node-Services: sicheres Holen, Zuschneiden und Verkleinern, begrenzte Ablage, Logs und Traces",
   "license": "MIT",
   "type": "module",
   "engines": {

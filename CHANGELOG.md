@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0 — 2026-12-28
+
+- `node-service-kit/images`: `shrinkToWebp` verkleinert ein Bild auf eine höchste Breite, ohne etwas abzuschneiden.
+
 ## 0.3.1 — 2026-12-27
 
 - `node-service-kit/queue`: `Queue` lässt höchstens einige Aufgaben zugleich laufen, etwa das Zuschneiden großer Bilder.

@@ -1,6 +1,7 @@
 /** Crops an image to a format, by what is worth seeing in it (`node-service-kit/images`). */
 import sharp from 'sharp';
 import { requireLimits } from '../limits.js';
+import { toWebp } from './decode.js';
 
 export interface CropOptions {
   /** The largest size of the result; its ratio is the format. The result is never larger than the image allows. */
@@ -10,42 +11,18 @@ export interface CropOptions {
   readonly maxPixels: number;
 }
 
-/** The bytes are no JPEG, PNG, WebP or GIF, are damaged or have too many pixels. */
-export class UnusableImage extends Error {
-  public override readonly name = 'UnusableImage';
-}
-
-/** The first bytes of the formats; nothing else ever reaches the decoder, whatever the source calls it. */
-const SIGNATURES = [
-  /^\xff\xd8\xff/, // JPEG
-  /^\x89PNG\r\n/,
-  /^GIF8[79]a/,
-  /^RIFF[^]{4}WEBP/,
-];
-const LONGEST_SIGNATURE = 12;
-
 /** The crop as WebP; of an animated image its first frame. */
 export async function cropToWebp(image: Buffer, options: CropOptions): Promise<Buffer> {
   const { width, height, maxPixels } = options;
   requireLimits({ width, height, maxPixels });
-  const start = image.toString('latin1', 0, LONGEST_SIGNATURE);
-  if (!SIGNATURES.some((signature) => signature.test(start))) {
-    throw new UnusableImage('neither JPEG, PNG, WebP nor GIF');
-  }
-  try {
-    const source = sharp(image, { limitInputPixels: maxPixels, autoOrient: true });
+  return toWebp(image, maxPixels, async (source) => {
     const { autoOrient } = await source.metadata();
-    return await source
-      .resize({
-        ...largestCrop(autoOrient, options),
-        fit: 'cover',
-        position: sharp.strategy.attention,
-      })
-      .webp()
-      .toBuffer();
-  } catch (error) {
-    throw new UnusableImage('damaged or too many pixels', { cause: error });
-  }
+    return source.resize({
+      ...largestCrop(autoOrient, options),
+      fit: 'cover',
+      position: sharp.strategy.attention,
+    });
+  });
 }
 
 interface Size {
