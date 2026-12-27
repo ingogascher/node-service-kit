@@ -1,7 +1,7 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import type { NodeSDK, NodeSDKConfiguration } from '@opentelemetry/sdk-node';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startTelemetry } from '../src/observability/index.js';
+import { createLogger, startTelemetry } from '../src/observability/index.js';
 
 type SpanProcessor = NonNullable<NodeSDKConfiguration['spanProcessors']>[number];
 type EndedSpan = Parameters<SpanProcessor['onEnd']>[0];
@@ -32,8 +32,19 @@ describe('005 TC-024 the trace of a request that fetches', () => {
       received = request.headers;
       response.end('a file');
     });
+    const lines: string[] = [];
+    const log = createLogger(
+      {
+        OTEL_SERVICE_NAME: 'notes-service',
+        OTEL_RESOURCE_ATTRIBUTES: 'service.version=1.2.3,deployment.environment.name=test',
+      },
+      { write: (line) => void lines.push(line) },
+    );
     const app = fastify();
-    app.get('/notes', async () => (await fetcher.fetch(address('/picture'))).toString());
+    app.get('/notes', async () => {
+      log.info('a note is read');
+      return (await fetcher.fetch(address('/picture'))).toString();
+    });
     const own = await app.listen({ port: 0, host: '127.0.0.1' });
 
     // when
@@ -53,6 +64,7 @@ describe('005 TC-024 the trace of a request that fetches', () => {
     expect(texts).toContain('/notes');
     expect(texts.some((value) => value.includes('images.example'))).toBe(true);
     expect(texts.filter((value) => value.includes('anna'))).toEqual([]);
+    expect(JSON.parse(lines[0] ?? '')).toMatchObject({ trace_id: TRACE_ID, trace_flags: '01' });
     expect(received).not.toHaveProperty('traceparent');
     expect(received['user-agent']).toBe('example/1.0 (https://example.org)');
   });

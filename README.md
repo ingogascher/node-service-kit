@@ -1,9 +1,8 @@
 # node-service-kit
 
 TypeScript-Paket `node-service-kit` mit den Bausteinen der Node-Services aus den Microservice-Projekten von
-`my-claude-template` — das Node-Gegenstück zu `go-service-kit`, `php-service-kit` und `python-service-kit`. Geplant:
-Messaging und Observability. Bisher steht nur das Gerüst: das Paket mit einem einzigen Export, `version`. Lizenz: MIT
-(`LICENSE`).
+`my-claude-template` — das Node-Gegenstück zu `go-service-kit`, `php-service-kit` und `python-service-kit`. Lizenz: MIT
+(`LICENSE`). Jeder Baustein hat einen eigenen Einstieg; Messaging folgt mit dem ersten Node-Service, der es braucht.
 
 Node ≥ 26, ESM, TypeScript strict.
 
@@ -12,24 +11,108 @@ Node ≥ 26, ESM, TypeScript strict.
 Das Paket liegt nicht auf npm; ein Service holt es direkt aus dem Git-Repo, in einer Version `vX.Y.Z`:
 
 ```sh
-npm install git+https://github.com/ingogascher/node-service-kit.git#v0.1.1
+npm install git+https://github.com/ingogascher/node-service-kit.git#v0.3.0
 ```
 
 Das schreibt in `package.json`:
 
 ```json
 "dependencies": {
-  "node-service-kit": "git+https://github.com/ingogascher/node-service-kit.git#v0.1.1"
+  "node-service-kit": "git+https://github.com/ingogascher/node-service-kit.git#v0.3.0"
 }
 ```
 
 Das Repo enthält kein `dist/`: beim Einbinden klont npm das Tag, installiert die Entwicklungsabhängigkeiten und führt
-das Skript `prepare` aus, das mit `tsc` `dist/` baut (`index.js` mit `index.d.ts`). Der Verbraucher braucht dafür nichts
+das Skript `prepare` aus, das mit `tsc` `dist/` baut. Der Verbraucher braucht dafür nichts
 weiter; `exports` in `package.json` verweist auf dieses `dist/`.
 
 ```ts
 import { version } from 'node-service-kit';
 ```
+
+## Bausteine
+
+Die Pakete, auf denen ein Baustein aufbaut, sind `peerDependencies`: Der Service nimmt nur die seiner Bausteine auf.
+
+| Einstieg                         | Was                                      | Pakete des Service                                                                                              |
+| -------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `node-service-kit/fetching`      | Dateien von wenigen fremden Hosts holen  | —                                                                                                               |
+| `node-service-kit/images`        | Bild auf ein Format zuschneiden          | `sharp`                                                                                                         |
+| `node-service-kit/storage`       | Dateien bis zu einer Obergrenze aufheben | —                                                                                                               |
+| `node-service-kit/observability` | Logs nach `log-entry.v1`, Traces         | `pino`, `@opentelemetry/api`, `@opentelemetry/sdk-node`, `@opentelemetry/instrumentation-http`, `@fastify/otel` |
+
+Jede Grenze ist Pflicht; ohne sie entsteht der Baustein nicht.
+
+### Holen
+
+```ts
+import { AddressRefused, FetchFailed, Fetcher } from 'node-service-kit/fetching';
+
+const fetcher = new Fetcher({
+  hosts: ['images.example.org'],
+  userAgent: 'example/1.0 (https://example.org)',
+  maxBytes: 15_000_000,
+  timeoutMs: 10_000,
+  maxRedirects: 3,
+  maxConcurrent: 2,
+});
+const bytes = await fetcher.fetch('https://images.example.org/a.jpg');
+```
+
+- Nur `https` auf Port 443, nur die genannten Hosts, keine Zugangsdaten in der Adresse; jede Umleitung wird genauso geprüft.
+- Nie ins eigene Netz: Zeigt der Name auch nur auf eine nicht öffentliche Adresse, gibt es keine Verbindung. Verbunden wird mit genau
+  der geprüften Adresse, der Name wird kein zweites Mal aufgelöst.
+- Höchstens `maxConcurrent` Abrufe zugleich, die übrigen der Reihe nach. `timeoutMs` zählt ab dem Verlassen der Schlange, für den ganzen
+  Abruf samt Umleitungen.
+- Antwortet die Quelle mit 429, ruht der ganze `Fetcher`, solange `Retry-After` es sagt (ohne Angabe 60 Sekunden). Was wartet oder neu
+  kommt, scheitert sofort.
+
+`AddressRefused` heißt: Die Adresse verstößt gegen die Regeln. `FetchFailed` nennt den Grund in `reason` (Liste: `FetchFailure`), dazu
+`status` und bei `throttled` und `paused` den Rest der Pause in `retryAfterSeconds`.
+
+### Zuschneiden
+
+```ts
+import { cropToWebp, UnusableImage } from 'node-service-kit/images';
+
+const webp = await cropToWebp(bytes, { width: 1280, height: 960, maxPixels: 50_000_000 });
+```
+
+Der Ausschnitt hat das Verhältnis von `width` zu `height` und zeigt, was im Bild am meisten auffällt. Er wird nie vergrößert: Gibt das
+Original weniger her, ist er kleiner. JPEG, PNG, WebP und GIF (erstes Bild), am Inhalt erkannt; alles andere, Beschädigtes und
+Bilder über `maxPixels` sind `UnusableImage`.
+
+### Aufheben
+
+```ts
+import { FileCache } from 'node-service-kit/storage';
+
+const cache = new FileCache('/var/cache/images', 5_000_000_000);
+await cache.put(key, webp);
+const found = await cache.get(key); // undefined, wenn nicht da
+```
+
+Ist kein Platz mehr, geht zuerst, was am längsten nicht gelesen wurde, auch nach einem Neustart. Das Verzeichnis gehört dem Baustein
+allein, und nur ein Prozess benutzt es zugleich.
+
+### Logs und Traces
+
+```ts
+import { createLogger, startTelemetry } from 'node-service-kit/observability';
+
+startTelemetry(); // vor dem Bau der App
+const app = fastify({
+  loggerInstance: createLogger(process.env),
+  // Die Request-ID von Fastify hat im Log-Vertrag kein Feld; die Zeilen einer Anfrage verbindet der Trace.
+  childLoggerFactory: (parent, _bindings, options) => parent.child({}, options),
+});
+```
+
+Name, Version, Umgebung und Collector kommen aus den Variablen `OTEL_*`; fehlt eine der ersten drei, startet der Service nicht.
+Eigene Felder stehen unter `attributes`, `event.name` oben. Was der Vertrag nicht erlaubt, fällt weg und wird gezählt
+(`log.dropped_attributes`), zu Langes wird gekürzt (`log.truncated`). Query-Strings eingehender Anfragen stehen weder im Log noch im
+Trace. Fastifys eigene Antwort auf eine unbekannte Adresse nennt sie in der Meldung samt Query-String: der Service setzt einen eigenen
+`setNotFoundHandler`.
 
 ## Quality Gate
 

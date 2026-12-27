@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, onTestFinished } from 'vitest';
@@ -124,6 +124,40 @@ describe('005 TC-010 a cache with a limit', () => {
 
     // then
     expect(await kept(cache, ['A'])).toEqual(['A']);
+  });
+
+  it('005 TC-010 the writing fails: the file is missing, nothing half-written stays', async () => {
+    // given: a directory stands where the file should go
+    const directory = await emptyDirectory();
+    const cache = new FileCache(directory, LIMIT);
+    await cache.put('D', entry('D'));
+    const [name = ''] = await readdir(directory);
+    await cache.put('D', Buffer.alloc(LIMIT + 1));
+    await mkdir(join(directory, name));
+
+    // when
+    const storing = cache.put('D', entry('D'));
+
+    // then
+    await expect(storing).rejects.toThrow();
+    expect(await readdir(directory)).toEqual([name]);
+    expect(await cache.get('D')).toBeUndefined();
+  });
+
+  it('005 TC-010 a file that cannot be read: the caller learns of it', async () => {
+    // given: a directory stands where the file was
+    const directory = await emptyDirectory();
+    const cache = new FileCache(directory, LIMIT);
+    await cache.put('A', entry('A'));
+    const [name = ''] = await readdir(directory);
+    await rm(join(directory, name));
+    await mkdir(join(directory, name));
+
+    // when
+    const reading = cache.get('A');
+
+    // then
+    await expect(reading).rejects.toThrow('EISDIR');
   });
 
   it('005 TC-010 without a limit: the cache cannot be built', () => {

@@ -119,6 +119,18 @@ describe('005 TC-023 lines after the log contract', () => {
     expect(lines[0]).toMatchObject({ attributes: { 'log.truncated': 'message' } });
   });
 
+  it('005 TC-023 a path of 3,000 characters: cut, the line names the field', () => {
+    // given
+    const { log, lines } = recordingLogger();
+
+    // when
+    log.info({ req: { method: 'GET', url: `/${'x'.repeat(2_999)}` } }, 'answered');
+
+    // then
+    expect((lines[0]?.['url.path'] as string).length).toBe(2_048);
+    expect(lines[0]).toMatchObject({ attributes: { 'log.truncated': 'url.path' } });
+  });
+
   it.each([
     ['OTEL_SERVICE_NAME', { ...ENVIRONMENT, OTEL_SERVICE_NAME: undefined }],
     [

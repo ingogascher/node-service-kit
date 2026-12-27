@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 — 2026-12-27
+
+- `node-service-kit/fetching`: Dateien von freigegebenen Hosts holen, nie ins eigene Netz, mit Grenzen für Größe, Zeit, Umleitungen und
+  gleichzeitige Abrufe und einer Pause nach 429.
+- `node-service-kit/images`: Zuschneiden auf ein Format nach dem, was im Bild auffällt, als WebP.
+- `node-service-kit/storage`: Dateien bis zu einer Obergrenze aufheben; zuerst geht, was am längsten nicht gelesen wurde.
+- `node-service-kit/observability`: Logs nach `log-entry.v1` mit pino, Traces für `node:http` und Fastify.
+
 ## 0.2.2 — 2026-12-26
 
 - `make secrets` prüft auch in einem Submodul die ganze Historie: Der Dev-Container bekommt das Git-Verzeichnis des Clones nur
