@@ -11,8 +11,8 @@ import { Queue } from '../queue/queue.js';
 export interface FetchOptions {
   /** The hosts that may be asked, by their exact name; always over https on its own port. */
   readonly hosts: readonly string[];
-  /** Name, version and contact for the source. */
-  readonly userAgent: string;
+  /** What the source hears about who asks, for example name, version and contact; without it nothing at all. */
+  readonly userAgent?: string | undefined;
   readonly maxBytes: number;
   /** For the whole fetch with its redirects, from the moment it leaves the queue. */
   readonly timeoutMs: number;

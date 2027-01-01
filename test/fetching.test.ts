@@ -1,3 +1,4 @@
+import type { IncomingHttpHeaders } from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AddressRefused, FetchFailed, Fetcher } from '../src/fetching/index.js';
 import {
@@ -214,6 +215,25 @@ describe('005 TC-006 the limit of the size', () => {
 
     // then
     expect(failure).toMatchObject({ reason: 'too-large' });
+  });
+
+  it('without a user agent the source gets none', async () => {
+    // given
+    const received: IncomingHttpHeaders[] = [];
+    const { fetcher } = await sourceAnswering(
+      (request, response) => {
+        received.push(request.headers);
+        response.end();
+      },
+      { options: { userAgent: undefined } },
+    );
+
+    // when
+    await fetcher.fetch(address('/')).catch(() => undefined);
+
+    // then
+    expect(received).toHaveLength(1);
+    expect(received[0]).not.toHaveProperty('user-agent');
   });
 
   it.each(['', 'two\nlines'])(
