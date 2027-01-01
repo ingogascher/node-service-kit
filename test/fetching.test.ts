@@ -217,25 +217,6 @@ describe('005 TC-006 the limit of the size', () => {
     expect(failure).toMatchObject({ reason: 'too-large' });
   });
 
-  it('without a user agent the source gets none', async () => {
-    // given
-    const received: IncomingHttpHeaders[] = [];
-    const { fetcher } = await sourceAnswering(
-      (request, response) => {
-        received.push(request.headers);
-        response.end();
-      },
-      { options: { userAgent: undefined } },
-    );
-
-    // when
-    await fetcher.fetch(address('/')).catch(() => undefined);
-
-    // then
-    expect(received).toHaveLength(1);
-    expect(received[0]).not.toHaveProperty('user-agent');
-  });
-
   it.each(['', 'two\nlines'])(
     '005 TC-006 %j as user agent: the fetcher cannot be built',
     (userAgent) => {
@@ -528,5 +509,26 @@ describe('005 TC-003 what else the source answers', () => {
 
     // then
     expect(failure).toMatchObject({ reason: 'connection' });
+  });
+});
+
+describe('without a user agent', () => {
+  it('064 TC-005 the source gets none', async () => {
+    // given
+    const received: IncomingHttpHeaders[] = [];
+    const { fetcher } = await sourceAnswering(
+      (request, response) => {
+        received.push(request.headers);
+        response.end();
+      },
+      { options: { userAgent: undefined } },
+    );
+
+    // when
+    await fetcher.fetch(address('/'));
+
+    // then
+    expect(received).toHaveLength(1);
+    expect(received[0]).not.toHaveProperty('user-agent');
   });
 });
