@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0 — 2027-01-01
+
+- `node-service-kit/fetching`: `userAgent` ist freiwillig; ohne ihn geht keiner hinaus.
+
 ## 0.4.0 — 2026-12-28
 
 - `node-service-kit/images`: `shrinkToWebp` verkleinert ein Bild auf eine höchste Breite, ohne etwas abzuschneiden.

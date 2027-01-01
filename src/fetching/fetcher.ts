@@ -37,7 +37,7 @@ export class Fetcher {
     const { maxBytes, timeoutMs, maxRedirects, maxConcurrent } = options;
     requireLimits({ maxBytes, timeoutMs, maxConcurrent });
     requireLimits({ maxRedirects }, 0);
-    if (!/^[\x20-\x7e]+$/.test(options.userAgent)) {
+    if (options.userAgent !== undefined && !/^[\x20-\x7e]+$/.test(options.userAgent)) {
       throw new TypeError('userAgent must be one line of plain characters');
     }
     this.queue = new Queue(maxConcurrent);
@@ -126,13 +126,17 @@ export class Fetcher {
   }
 
   private askAddress(url: URL, address: string, timeout: AbortSignal): Promise<IncomingMessage> {
+    const { userAgent } = this.options;
     return new Promise((resolve, reject) => {
       const request = httpsRequest(url, {
         // Without an agent: with one, Node ignores this connection and resolves the name again.
         createConnection: () => this.network.connect(address, url.hostname),
         // Node knows the port of https only from an agent and would name port 80 to the source.
         defaultPort: HTTPS_PORT,
-        headers: { 'user-agent': this.options.userAgent, accept: '*/*' },
+        headers: {
+          accept: '*/*',
+          ...(userAgent === undefined ? {} : { 'user-agent': userAgent }),
+        },
         signal: timeout,
       });
       for (const header of TRACE_HEADERS) {

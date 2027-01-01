@@ -11,11 +11,11 @@ Node ≥ 26, ESM, TypeScript strict.
 Das Paket liegt nicht auf npm; ein Service holt das fertige Archiv vom GitHub-Release, in einer Version `vX.Y.Z`:
 
 ```sh
-npm install --ignore-scripts https://github.com/ingogascher/node-service-kit/releases/download/v0.4.0/node-service-kit-0.4.0.tgz
+npm install --ignore-scripts https://github.com/ingogascher/node-service-kit/releases/download/v0.5.0/node-service-kit-0.5.0.tgz
 ```
 
 `package-lock.json` hält seine Prüfsumme fest; nichts wird beim Einbinden gebaut, der Service installiert ohne fremde Skripte. Der Weg
-über das Git-Tag (`git+https://…#v0.4.0`) baut mit dem Skript `prepare` und scheitert deshalb mit `--ignore-scripts`.
+über das Git-Tag (`git+https://…#v0.5.0`) baut mit dem Skript `prepare` und scheitert deshalb mit `--ignore-scripts`.
 
 ## Bausteine
 
@@ -54,6 +54,7 @@ const bytes = await fetcher.fetch('https://images.example.org/a.jpg');
   Abruf samt Umleitungen.
 - Antwortet die Quelle mit 429, ruht der ganze `Fetcher`, solange `Retry-After` es sagt (ohne Angabe 60 Sekunden). Was wartet oder neu
   kommt, scheitert sofort. Länger als einen Tag ruht er nie.
+- `userAgent` ist freiwillig; ohne ihn erfährt die Quelle nicht, wer fragt.
 - `fetcher.allows(adresse)` sagt vorab, ob eine Adresse die Regeln erfüllt.
 
 `AddressRefused` heißt: Die Adresse verstößt gegen die Regeln. `FetchFailed` nennt den Grund in `reason` (Liste: `FetchFailure`), dazu
